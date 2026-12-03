@@ -1,0 +1,700 @@
+-- ===================================================
+-- เมนูมังกร (เพิ่ม FPS) - ธีมสายรุ้ง
+-- ภาษาไทย
+-- ===================================================
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local localPlayer = Players.LocalPlayer
+
+if CoreGui:FindFirstChild("DragonMenuGui") then
+	CoreGui:FindFirstChild("DragonMenuGui"):Destroy()
+end
+
+-- ---------------------------------------------------
+-- RAINBOW HELPER
+-- ---------------------------------------------------
+local function applyRainbow(guiObject, speed)
+	speed = speed or 0.6
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromHSV(0.00, 1, 1)),
+		ColorSequenceKeypoint.new(0.17, Color3.fromHSV(0.17, 1, 1)),
+		ColorSequenceKeypoint.new(0.33, Color3.fromHSV(0.33, 1, 1)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromHSV(0.50, 1, 1)),
+		ColorSequenceKeypoint.new(0.67, Color3.fromHSV(0.67, 1, 1)),
+		ColorSequenceKeypoint.new(0.83, Color3.fromHSV(0.83, 1, 1)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromHSV(1.00, 1, 1)),
+	})
+	gradient.Parent = guiObject
+
+	task.spawn(function()
+		while guiObject and guiObject.Parent do
+			gradient.Offset = Vector2.new((tick() * speed) % 1, 0)
+			task.wait(0.03)
+		end
+	end)
+	return gradient
+end
+
+-- ---------------------------------------------------
+-- DRAG HELPER (mouse + touch) / ลากย้ายได้ (เมาส์ + ทัชหน้าจอ)
+-- handle = the part you grab, target = the thing that moves
+-- ---------------------------------------------------
+local function makeDraggable(handle, target)
+	local state = { moved = false }
+	local dragging = false
+	local dragInput, dragStart, startPos
+
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			state.moved = false
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	handle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 5 then
+				state.moved = true
+			end
+			target.Position = UDim2.new(
+				startPos.X.Scale, startPos.X.Offset + delta.X,
+				startPos.Y.Scale, startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	return state
+end
+
+-- ---------------------------------------------------
+-- UI: KEY SYSTEM / ระบบคีย์
+-- ---------------------------------------------------
+local ACCESS_KEY = "เสี่ยก้องบ้านร่อง49"
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DragonMenuGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = localPlayer:FindFirstChild("PlayerGui") or CoreGui
+
+local keyFrame = Instance.new("Frame")
+keyFrame.Size = UDim2.new(0, 300, 0, 170)
+keyFrame.Position = UDim2.new(0.5, -150, 0.5, -85)
+keyFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+keyFrame.BorderSizePixel = 0
+keyFrame.Active = true
+keyFrame.ZIndex = 20
+keyFrame.Parent = screenGui
+
+local keyCorner = Instance.new("UICorner")
+keyCorner.CornerRadius = UDim.new(0, 12)
+keyCorner.Parent = keyFrame
+
+applyRainbow(keyFrame, 0.3)
+makeDraggable(keyFrame, keyFrame)
+
+local keyTitle = Instance.new("TextLabel")
+keyTitle.Size = UDim2.new(1, -10, 0, 40)
+keyTitle.Position = UDim2.new(0, 5, 0, 5)
+keyTitle.BackgroundTransparency = 1
+keyTitle.Text = "มังกร - ใส่คีย์เข้าใช้งาน"
+keyTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+keyTitle.TextSize = 15
+keyTitle.TextWrapped = true
+keyTitle.Font = Enum.Font.SourceSansBold
+keyTitle.ZIndex = 20
+keyTitle.Parent = keyFrame
+
+local keyTextBox = Instance.new("TextBox")
+keyTextBox.Size = UDim2.new(1, -40, 0, 35)
+keyTextBox.Position = UDim2.new(0, 20, 0, 52)
+keyTextBox.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+keyTextBox.Text = ""
+keyTextBox.PlaceholderText = "ใส่คีย์ตรงนี้..."
+keyTextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+keyTextBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+keyTextBox.TextSize = 13
+keyTextBox.ClearTextOnFocus = false
+keyTextBox.Font = Enum.Font.SourceSans
+keyTextBox.ZIndex = 20
+keyTextBox.Parent = keyFrame
+
+local keyBoxCorner = Instance.new("UICorner")
+keyBoxCorner.CornerRadius = UDim.new(0, 6)
+keyBoxCorner.Parent = keyTextBox
+
+local submitKeyBtn = Instance.new("TextButton")
+submitKeyBtn.Size = UDim2.new(1, -40, 0, 35)
+submitKeyBtn.Position = UDim2.new(0, 20, 0, 105)
+submitKeyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+submitKeyBtn.Text = "ตรวจสอบคีย์"
+submitKeyBtn.TextColor3 = Color3.fromRGB(20, 20, 20)
+submitKeyBtn.TextSize = 14
+submitKeyBtn.Font = Enum.Font.SourceSansBold
+submitKeyBtn.ZIndex = 20
+submitKeyBtn.Parent = keyFrame
+
+local submitCorner = Instance.new("UICorner")
+submitCorner.CornerRadius = UDim.new(0, 6)
+submitCorner.Parent = submitKeyBtn
+applyRainbow(submitKeyBtn, 0.5)
+
+-- ---------------------------------------------------
+-- UI: MAIN MENU / เมนูหลัก
+-- ---------------------------------------------------
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 300, 0, 340)
+mainFrame.Position = UDim2.new(0.5, -150, 0.5, -170)
+mainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Visible = false
+mainFrame.Parent = screenGui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 12)
+frameCorner.Parent = mainFrame
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 34)
+titleBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+
+local titleBarCorner = Instance.new("UICorner")
+titleBarCorner.CornerRadius = UDim.new(0, 12)
+titleBarCorner.Parent = titleBar
+applyRainbow(titleBar, 0.4)
+
+-- drag the whole menu by its title bar / ลากแถบชื่อเพื่อย้ายเมนู
+makeDraggable(titleBar, mainFrame)
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -40, 1, 0)
+titleLabel.Position = UDim2.new(0, 12, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "เมนูมังกร"
+titleLabel.TextColor3 = Color3.fromRGB(20, 20, 20)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.TextSize = 15
+titleLabel.Font = Enum.Font.SourceSansBold
+titleLabel.Parent = titleBar
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 22, 0, 22)
+closeButton.Position = UDim2.new(1, -28, 0, 6)
+closeButton.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.TextSize = 12
+closeButton.Font = Enum.Font.SourceSansBold
+closeButton.Parent = titleBar
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeButton
+
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -10, 1, -44)
+scrollFrame.Position = UDim2.new(0, 5, 0, 39)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 5
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 375)
+scrollFrame.Parent = mainFrame
+
+local ROW_H = 46
+local ROW_GAP = 52
+
+local SWITCH_OFF_COLOR = Color3.fromRGB(80, 80, 92)
+local SWITCH_ON_COLOR = Color3.fromRGB(50, 180, 80)
+
+-- แถวฟังก์ชันแบบสวิตช์ (กดทั้งแถวเพื่อเปิด/ปิด)
+local function createMenuButton(name, posY)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(1, -20, 0, ROW_H)
+	btn.Position = UDim2.new(0, 8, 0, posY)
+	btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+	btn.Text = ""
+	btn.AutoButtonColor = false
+	btn.Parent = scrollFrame
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = btn
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.new(1, -68, 1, 0)
+	label.Position = UDim2.new(0, 10, 0, 0)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextSize = 13
+	label.TextWrapped = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Font = Enum.Font.SourceSansBold
+	label.Parent = btn
+
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.Size = UDim2.new(0, 44, 0, 22)
+	track.Position = UDim2.new(1, -54, 0.5, -11)
+	track.BackgroundColor3 = SWITCH_OFF_COLOR
+	track.BorderSizePixel = 0
+	track.Parent = btn
+	local trackCorner = Instance.new("UICorner")
+	trackCorner.CornerRadius = UDim.new(1, 0)
+	trackCorner.Parent = track
+
+	local knob = Instance.new("Frame")
+	knob.Name = "Knob"
+	knob.Size = UDim2.new(0, 18, 0, 18)
+	knob.Position = UDim2.new(0, 2, 0.5, -9)
+	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	knob.BorderSizePixel = 0
+	knob.Parent = track
+	local knobCorner = Instance.new("UICorner")
+	knobCorner.CornerRadius = UDim.new(1, 0)
+	knobCorner.Parent = knob
+
+	return btn
+end
+
+-- ชื่อฟังก์ชัน
+local LABELS = {
+	texture = "ลบเท็กซ์เจอร์ (มืดปานกลาง)",
+	effects = "ย่อเอฟเฟกต์ทั้งหมด",
+	esp     = "มองผู้เล่น",
+	fog     = "ล้างหมอกและแสงวนซ้ำ",
+	galaxy  = "โหมดท้องฟ้ากาแล็กซี",
+	dash    = "เดินพุ่ง",
+	jump    = "กระโดดไม่จำกัด",
+}
+
+local function setButtonState(btn, label, isOn, onColor)
+	btn.Label.Text = label
+	local track = btn.Track
+	local knob = track.Knob
+	local info = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(track, info, {
+		BackgroundColor3 = isOn and (onColor or SWITCH_ON_COLOR) or SWITCH_OFF_COLOR
+	}):Play()
+	TweenService:Create(knob, info, {
+		Position = isOn and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9)
+	}):Play()
+end
+
+local removeTextureButton = createMenuButton("RemoveTextureBtn", 5)
+local shrinkEffectButton = createMenuButton("ShrinkEffectBtn", 5 + ROW_GAP)
+local espButton = createMenuButton("ESPBtn", 5 + ROW_GAP * 2)
+local clearFogLoopButton = createMenuButton("ClearFogLoopBtn", 5 + ROW_GAP * 3)
+local galaxySkyButton = createMenuButton("GalaxySkyBtn", 5 + ROW_GAP * 4)
+
+-- Walk Dash + speed box
+local walkDashButton = createMenuButton("WalkDashBtn", 5 + ROW_GAP * 5)
+walkDashButton.Size = UDim2.new(1, -80, 0, ROW_H)
+
+local speedInputBox = Instance.new("TextBox")
+speedInputBox.Name = "SpeedInputBox"
+speedInputBox.Size = UDim2.new(0, 55, 0, ROW_H)
+speedInputBox.Position = UDim2.new(1, -67, 0, 5 + ROW_GAP * 5)
+speedInputBox.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+speedInputBox.Text = "1.2"
+speedInputBox.PlaceholderText = "ความเร็ว"
+speedInputBox.TextColor3 = Color3.fromRGB(255, 215, 0)
+speedInputBox.TextSize = 12
+speedInputBox.Font = Enum.Font.SourceSansBold
+speedInputBox.Parent = scrollFrame
+
+local speedInputCorner = Instance.new("UICorner")
+speedInputCorner.CornerRadius = UDim.new(0, 6)
+speedInputCorner.Parent = speedInputBox
+
+local infiniteJumpButton = createMenuButton("InfiniteJumpBtn", 5 + ROW_GAP * 6)
+
+-- initial labels
+setButtonState(removeTextureButton, LABELS.texture, false)
+setButtonState(shrinkEffectButton, LABELS.effects, false)
+setButtonState(espButton, LABELS.esp, false)
+setButtonState(clearFogLoopButton, LABELS.fog, false)
+setButtonState(galaxySkyButton, LABELS.galaxy, false)
+setButtonState(walkDashButton, LABELS.dash, false)
+setButtonState(infiniteJumpButton, LABELS.jump, false)
+
+-- Floating reopen button (draggable) / ปุ่มเปิดเมนูลอย (ลากได้)
+local openButton = Instance.new("TextButton")
+openButton.Size = UDim2.new(0, 130, 0, 36)
+openButton.Position = UDim2.new(0, 15, 0.5, -18)
+openButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+openButton.Text = "เปิดเมนูมังกร"
+openButton.TextColor3 = Color3.fromRGB(20, 20, 20)
+openButton.TextSize = 12
+openButton.Font = Enum.Font.SourceSansBold
+openButton.Visible = false
+openButton.Parent = screenGui
+
+local openCorner = Instance.new("UICorner")
+openCorner.CornerRadius = UDim.new(0, 8)
+openCorner.Parent = openButton
+applyRainbow(openButton, 0.5)
+local openDrag = makeDraggable(openButton, openButton)
+
+-- ---------------------------------------------------
+-- STATE
+-- ---------------------------------------------------
+local removeTexturesEnabled = false
+local originalParts = {}
+local shrinkEffectsEnabled = false
+local shrinkConnection = nil
+local espEnabled = false
+local espConnections = {}
+local clearFogLoopEnabled = false
+local galaxySkyEnabled = false
+local originalSky = nil
+local originalLightingSettings = {}
+local walkDashEnabled = false
+local walkDashConnection = nil
+local infiniteJumpEnabled = false
+local infiniteJumpConnection = nil
+
+local function isCharacter(object)
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character and object:IsDescendantOf(player.Character) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 1. Remove textures / ลบเท็กซ์เจอร์
+local function toggleRemoveTextures()
+	removeTexturesEnabled = not removeTexturesEnabled
+	setButtonState(removeTextureButton, LABELS.texture, removeTexturesEnabled)
+	if removeTexturesEnabled then
+		for _, v in ipairs(workspace:GetDescendants()) do
+			if not isCharacter(v) then
+				if v:IsA("Texture") or v:IsA("Decal") then
+					v.Transparency = 1
+				elseif v:IsA("BasePart") then
+					if not originalParts[v] then
+						originalParts[v] = { Material = v.Material, Color = v.Color }
+					end
+					v.Material = Enum.Material.SmoothPlastic
+					v.Color = Color3.fromRGB(80, 80, 85)
+				end
+			end
+		end
+	else
+		for v, props in pairs(originalParts) do
+			if v and v.Parent then
+				v.Material = props.Material
+				v.Color = props.Color
+			end
+		end
+		for _, v in ipairs(workspace:GetDescendants()) do
+			if (v:IsA("Texture") or v:IsA("Decal")) and not isCharacter(v) then
+				v.Transparency = 0
+			end
+		end
+		originalParts = {}
+	end
+end
+
+-- 2. Walk Dash / เดินพุ่ง
+local function toggleWalkDash()
+	walkDashEnabled = not walkDashEnabled
+	setButtonState(walkDashButton, LABELS.dash, walkDashEnabled)
+	if walkDashEnabled then
+		walkDashConnection = RunService.RenderStepped:Connect(function()
+			if walkDashEnabled and localPlayer.Character then
+				local hum = localPlayer.Character:FindFirstChild("Humanoid")
+				local hrp = localPlayer.Character:FindFirstChild("HumanoidRootPart")
+				local customSpeed = tonumber(speedInputBox.Text) or 1.2
+
+				if hum and hrp and hum.MoveDirection.Magnitude > 0 then
+					hrp.CFrame = hrp.CFrame + (hum.MoveDirection * customSpeed)
+				end
+			end
+		end)
+	else
+		if walkDashConnection then
+			walkDashConnection:Disconnect()
+			walkDashConnection = nil
+		end
+	end
+end
+
+-- กระโดดไม่จำกัด
+local function toggleInfiniteJump()
+	infiniteJumpEnabled = not infiniteJumpEnabled
+	setButtonState(infiniteJumpButton, LABELS.jump, infiniteJumpEnabled)
+	if infiniteJumpEnabled then
+		infiniteJumpConnection = UserInputService.JumpRequest:Connect(function()
+			if not infiniteJumpEnabled then return end
+			local char = localPlayer.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end)
+	else
+		if infiniteJumpConnection then
+			infiniteJumpConnection:Disconnect()
+			infiniteJumpConnection = nil
+		end
+	end
+end
+
+-- 3. Shrink effects / ย่อเอฟเฟกต์
+local function makeEffectTiny(obj)
+	if not isCharacter(obj) then
+		if obj:IsA("ParticleEmitter") then
+			obj.Size = NumberSequence.new(0.001)
+		elseif obj:IsA("Trail") then
+			obj.WidthScale = NumberSequence.new(0.001)
+		elseif obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+			obj.Size = 0.001
+		elseif obj:IsA("Beam") then
+			obj.Width0 = 0.001
+			obj.Width1 = 0.001
+		elseif obj:IsA("Light") then
+			obj.Range = 0.001
+		end
+	end
+end
+
+local function toggleShrinkEffects()
+	shrinkEffectsEnabled = not shrinkEffectsEnabled
+	setButtonState(shrinkEffectButton, LABELS.effects, shrinkEffectsEnabled)
+	if shrinkEffectsEnabled then
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			makeEffectTiny(obj)
+		end
+		shrinkConnection = workspace.DescendantAdded:Connect(function(obj)
+			if shrinkEffectsEnabled then
+				task.defer(function() makeEffectTiny(obj) end)
+			end
+		end)
+	else
+		if shrinkConnection then
+			shrinkConnection:Disconnect()
+			shrinkConnection = nil
+		end
+	end
+end
+
+-- 4. ESP / แสดงชื่อและไฮไลต์
+local function applyHighlightAndName(player)
+	if not player or player == localPlayer then return end
+	local char = player.Character
+	if not char then return end
+	local head = char:WaitForChild("Head", 5)
+	if not head then return end
+
+	if not char:FindFirstChild("DragonHighlightESP") then
+		local hl = Instance.new("Highlight")
+		hl.Name = "DragonHighlightESP"
+		hl.FillColor = Color3.fromRGB(0, 170, 255)
+		hl.FillTransparency = 0.4
+		hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+		hl.OutlineTransparency = 0
+		hl.Adornee = char
+		hl.Parent = char
+
+		-- ไฮไลต์สีรุ้ง
+		task.spawn(function()
+			while hl and hl.Parent do
+				local c = Color3.fromHSV((tick() * 0.5) % 1, 1, 1)
+				hl.FillColor = c
+				hl.OutlineColor = c
+				task.wait(0.03)
+			end
+		end)
+	end
+
+	if not head:FindFirstChild("DragonNameTagESP") then
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "DragonNameTagESP"
+		bb.Adornee = head
+		bb.Size = UDim2.new(0, 150, 0, 30)
+		bb.StudsOffset = Vector3.new(0, 2.5, 0)
+		bb.AlwaysOnTop = true
+		bb.Parent = head
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, 0, 1, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = player.DisplayName .. " (@" .. player.Name .. ")"
+		lbl.TextColor3 = Color3.fromRGB(0, 220, 255)
+		lbl.TextStrokeTransparency = 0.2
+		lbl.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		lbl.TextSize = 13
+		lbl.Font = Enum.Font.SourceSansBold
+		lbl.Parent = bb
+
+		-- ชื่อสีรุ้ง
+		task.spawn(function()
+			while lbl and lbl.Parent do
+				lbl.TextColor3 = Color3.fromHSV((tick() * 0.5) % 1, 1, 1)
+				task.wait(0.03)
+			end
+		end)
+	end
+end
+
+local function removeHighlightAndName(player)
+	if not player or not player.Character then return end
+	local char = player.Character
+	local hl = char:FindFirstChild("DragonHighlightESP")
+	if hl then hl:Destroy() end
+	local head = char:FindFirstChild("Head")
+	if head then
+		local tag = head:FindFirstChild("DragonNameTagESP")
+		if tag then tag:Destroy() end
+	end
+end
+
+local function setupPlayerESP(player)
+	if player == localPlayer then return end
+	if player.Character then applyHighlightAndName(player) end
+	local conn = player.CharacterAdded:Connect(function(char)
+		if espEnabled then
+			char:WaitForChild("HumanoidRootPart", 5)
+			applyHighlightAndName(player)
+		end
+	end)
+	table.insert(espConnections, conn)
+end
+
+local function togglePlayerESP()
+	espEnabled = not espEnabled
+	setButtonState(espButton, LABELS.esp, espEnabled)
+	if espEnabled then
+		for _, p in ipairs(Players:GetPlayers()) do setupPlayerESP(p) end
+		local pAdded = Players.PlayerAdded:Connect(function(p) setupPlayerESP(p) end)
+		table.insert(espConnections, pAdded)
+	else
+		for _, conn in ipairs(espConnections) do conn:Disconnect() end
+		espConnections = {}
+		for _, p in ipairs(Players:GetPlayers()) do removeHighlightAndName(p) end
+	end
+end
+
+-- 5. Clear fog loop / ล้างหมอกวนซ้ำ
+local function toggleClearFogLoop()
+	clearFogLoopEnabled = not clearFogLoopEnabled
+	setButtonState(clearFogLoopButton, LABELS.fog, clearFogLoopEnabled)
+	if clearFogLoopEnabled then
+		task.spawn(function()
+			while clearFogLoopEnabled do
+				for _, v in ipairs(Lighting:GetChildren()) do
+					if v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Clouds") then
+						v:Destroy()
+					end
+				end
+				Lighting.FogEnd = 100000
+				Lighting.GlobalShadows = false
+				task.wait(0.5)
+			end
+		end)
+	end
+end
+
+-- 6. Galaxy sky / ท้องฟ้ากาแล็กซี
+local function toggleGalaxySky()
+	galaxySkyEnabled = not galaxySkyEnabled
+	setButtonState(galaxySkyButton, LABELS.galaxy, galaxySkyEnabled, Color3.fromRGB(0, 140, 220))
+	if galaxySkyEnabled then
+		originalLightingSettings = {
+			Ambient = Lighting.Ambient,
+			OutdoorAmbient = Lighting.OutdoorAmbient,
+			FogColor = Lighting.FogColor,
+		}
+
+		originalSky = Lighting:FindFirstChildOfClass("Sky")
+		if originalSky then
+			originalSky.Parent = nil
+		end
+
+		local galaxySky = Instance.new("Sky")
+		galaxySky.Name = "DragonGalaxySky"
+		local blueSkyAsset = "rbxassetid://12064107"
+		galaxySky.SkyboxBk = blueSkyAsset
+		galaxySky.SkyboxDn = blueSkyAsset
+		galaxySky.SkyboxFt = blueSkyAsset
+		galaxySky.SkyboxLf = blueSkyAsset
+		galaxySky.SkyboxRt = blueSkyAsset
+		galaxySky.SkyboxUp = blueSkyAsset
+		galaxySky.StarCount = 4000
+		galaxySky.Parent = Lighting
+
+		Lighting.Ambient = Color3.fromRGB(10, 60, 120)
+		Lighting.OutdoorAmbient = Color3.fromRGB(15, 80, 160)
+		Lighting.FogColor = Color3.fromRGB(20, 50, 100)
+	else
+		local customSky = Lighting:FindFirstChild("DragonGalaxySky")
+		if customSky then customSky:Destroy() end
+		if originalSky then originalSky.Parent = Lighting end
+
+		if originalLightingSettings.Ambient then
+			Lighting.Ambient = originalLightingSettings.Ambient
+			Lighting.OutdoorAmbient = originalLightingSettings.OutdoorAmbient
+			Lighting.FogColor = originalLightingSettings.FogColor
+		end
+	end
+end
+
+local function startMainUIProcess()
+	keyFrame:Destroy()
+	mainFrame.Visible = true
+end
+
+submitKeyBtn.MouseButton1Click:Connect(function()
+	local input = keyTextBox.Text:match("^%s*(.-)%s*$")
+	if input == ACCESS_KEY then
+		startMainUIProcess()
+	else
+		keyTitle.Text = "คีย์ไม่ถูกต้อง! ลองใหม่อีกครั้ง"
+		keyTitle.TextColor3 = Color3.fromRGB(255, 60, 60)
+	end
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+	openButton.Position = UDim2.new(0, 15, 0.5, -18)
+	openButton.Visible = true
+end)
+
+openButton.MouseButton1Click:Connect(function()
+	if openDrag.moved then return end -- was dragged, not tapped / ลากอยู่ ไม่ใช่การกด
+	mainFrame.Visible = true
+	openButton.Visible = false
+end)
+
+removeTextureButton.MouseButton1Click:Connect(toggleRemoveTextures)
+shrinkEffectButton.MouseButton1Click:Connect(toggleShrinkEffects)
+espButton.MouseButton1Click:Connect(togglePlayerESP)
+clearFogLoopButton.MouseButton1Click:Connect(toggleClearFogLoop)
+galaxySkyButton.MouseButton1Click:Connect(toggleGalaxySky)
+walkDashButton.MouseButton1Click:Connect(toggleWalkDash)
+infiniteJumpButton.MouseButton1Click:Connect(toggleInfiniteJump)
